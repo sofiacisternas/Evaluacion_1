@@ -257,13 +257,25 @@ g3 <- base %>%
 g3
 ```
 
-# Paso 4: Tabla de resultados bivariados
+## Tabla de resultados bivariados
 En esta sección se realiza una tabla a fin de resumir la relación encontrada entre las variables seleccionadas.
 
 ```{r}
 #| label: Tabla de resultados bivariados
 #| tbl-cap: "Tabla de resultados bivariados"
 
+t_resultados <- base %>%
+  group_by(ZONA) %>%
+  summarise(
+    media_C1 = mean(COC_1, na.rm = TRUE),
+    ds_C1 = sd(COC_1, na.rm = TRUE),
+    media_C3 = mean(COC_3, na.rm = TRUE),
+    ds_C3 = sd(COC_3, na.rm = TRUE),
+    media_C5 = mean(COC_5, na.rm = TRUE),
+    ds_C5 = sd(COC_5, na.rm = TRUE),
+    N = n()
+  ) 
 
+t_resultados
 ```
 
