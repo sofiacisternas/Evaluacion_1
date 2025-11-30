@@ -1,0 +1,269 @@
+---
+title: "Evaluación 1"
+author: "Sofía Cisternas"
+date: "`r format(Sys.Date())`"
+lang: es
+execute:
+  echo: TRUE
+  message: FALSE
+  warning: FALSE
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: TRUE
+    toc-depth: 3
+    number-sections: TRUE
+    code-fold: TRUE
+    code-copy: TRUE
+    code-tools: TRUE
+    smooth-scroll: TRUE
+---
+```{r}
+#| label: Setup
+#| include: FALSE
+rm(list = ls())
+
+library(dplyr)
+library(ggplot2)
+library(rio)
+library(skimr)
+library(tidyr)
+library(haven)
+```
+
+```{r}
+#| label: Importación base de datos
+#| include: FALSE
+
+senda <- import("enpg2022.RDS")
+```
+
+# Paso 1: Exploración inicial de los datos
+
+A fin de poder observar bien los datos de la base y conocer sus características, en esta sección se realizan tres comandos distintos para observar su estructura general y la de sus variables.
+
+## Revisión comando head
+```{r}
+#| label: Glimps de los primeros seis casos de las cuatro variables por utilizar
+#| tbl-cap: "Visualización primeros seis casos"
+
+head(senda$REGION, 6)
+
+head(senda$COC_1, 6)
+
+head(senda$COC_3, 6)
+
+head(senda$COC_5, 6)
+```
+
+# Paso 2: Limpieza y preparación
+En la siguiente sección se realizan los ajustes necesarios para preparar las variables a utilizar en el análisis posterior.
+
+## Recodificación de la variable Región
+En esta sección se recodifica la variable de región para reagruparla en seis macrozonas, Norte, Centro, Región Metropolitana, Centro-Sur, Sur y Austral. De esta manera, las macrozonas se componen por las siguientes regiones:
+1. Norte: Arica y Parinacota, Tarapacá, Antofagasta y Atacama.
+2. Centro: Coquimbo y Valparaíso.
+3. Región Metropolitana.
+4. Centro-Sur: O´Higgins, Maule, Ñuble y Bíobio.
+5. Sur: La Araucanía, Los Ríos y Los Lagos.
+6. Austral: Aysén y Magallanes.
+```{r}
+#| label: Recodificación variable Región
+#| tbl-cap: "Recodificación Región"
+
+senda <- senda %>% 
+  mutate(ZONA = case_when(
+    REGION %in% c(15, 1, 2, 3) ~ "Norte",
+    REGION %in% c(4, 5) ~ "Centro",
+    REGION == 13 ~ "Metropolitana",
+    REGION %in% c(6, 7, 16, 8) ~ "Centro-Sur",
+    REGION %in% c(9, 14, 10) ~ "Sur",
+    REGION %in% c(11, 12) ~ "Austral"
+  ))
+```
+
+## Selección de variables
+En la presente sección se crea un data frame en el cual sólo se incluyen las variables que se utilizaran en el análisis realizado, donde cada una refleja las respuestas de las siguientes preguntas:
+1. ZONA: Macrozona asignada luego de la categorización realizada en el paso previo.
+2. COC_1: ¿Ha probado Ud. cocaína alguna vez en su vida? 
+3. COC_3: ¿Qué edad tenía cuando probó cocaína por primera vez?
+4. COC_5: Pensando solamente en los últimos 30 días, ¿cuántos días del mes ha consumido cocaína?
+```{r}
+#| label: Selección de variables
+#| tbl-cap: "Selección variables a utilizar"
+
+base <- senda %>% 
+  select(ZONA, COC_1, COC_3, COC_5)
+```
+
+## Trtamiento de valores perdidos
+En esta sección se tratan los valores perdidos de las cuatro variables seleccionadas previamente, pues en la encuesta se asignaron los valores 88 ("no sabe") y 99 ("no responde") en las variables COC_1, COC_3 y COC_5 como perdidos.
+```{r}
+#| label: Tratamiento de valores perdidos
+#| tbl-cap: "Tratamiento valores perdidos"
+
+base <- base %>%
+  mutate(
+    COC_1 = na_if(COC_1, 88),
+    COC_1 = na_if(COC_1, 99),
+    COC_3 = na_if(COC_3, 88),
+    COC_3 = na_if(COC_3, 99),
+    COC_5 = na_if(COC_5, 88),
+    COC_5 = na_if(COC_5, 99))
+```
+
+
+# Paso 3: Análisis descriptivo
+En la presente sección se presenta una tabla general de estadísticos descriptivos (total de casos, media, desviación estámdar, mínimo y máximo) de las variables seleccionadas previamente.
+
+```{r}
+#| label: Tabla descriptivos
+#| tbl-cap: "Análisis descriptivo"
+
+#Descritivos Macrozona
+Macrozona <- base %>% 
+  select(ZONA) %>%
+  summarise(n = n()) %>% 
+    mutate(variable = "ZONA")
+
+#Descriptivos V1
+COC_1 <- base %>%
+  summarise(
+    media = mean(COC_1, na.rm = TRUE),
+    sd = sd(COC_1, na.rm = TRUE),
+    minimo = min(COC_1, na.rm = TRUE),
+    maximo = max(COC_1, na.rm = TRUE),
+    n = sum(!is.na(COC_1))) %>% 
+  mutate(variable = "COC_1")
+
+#Descritivos V2
+COC_3 <- base %>%
+  summarise(
+    media = mean(COC_3, na.rm = TRUE),
+    sd = sd(COC_3, na.rm = TRUE),
+    minimo = min(COC_3, na.rm = TRUE),
+    maximo = max(COC_3, na.rm = TRUE),
+    n = sum(!is.na(COC_3))) %>% 
+  mutate(variable = "COC_3")
+
+#Descritivos V3    
+COC_5 <- base %>%
+  summarise(
+    media = mean(COC_5, na.rm = TRUE),
+    sd = sd(COC_5, na.rm = TRUE),
+    minimo = min(COC_5, na.rm = TRUE),
+    maximo = max(COC_5, na.rm = TRUE),
+    n = sum(!is.na(COC_5))) %>% 
+    mutate(variable = "COC_5") 
+
+#Se establece como NA los descritivos numéricos de la variable Macrozona y se seleccionan
+#para que en la presentación de la tabla se presenten de manera ordenara.
+
+Macrozona <- Macrozona %>%
+  mutate(
+    media = NA,
+    sd = NA,
+    minimo = NA,
+    maximo = NA
+  ) %>%
+  select(variable, n, media, sd, minimo, maximo)
+
+#Se realiza el mismo proceso de selección y orden para las variables numéricas
+
+COC_1 <- COC_1 %>% 
+  select(variable, n, media, sd, minimo, maximo)
+
+COC_3 <- COC_3 %>% 
+  select(variable, n, media, sd, minimo, maximo)
+
+COC_5 <- COC_5 %>% 
+  select(variable, n, media, sd, minimo, maximo)
+
+#Se juntan los data frames creados para generar una tabla
+estadisticos <- bind_rows(Macrozona, COC_1, COC_3, COC_5)
+
+estadisticos
+```
+
+# Paso 4: Análisis bivariado
+En la presente sección se realizan 3 gráficos bivariados, en donde se analiza la variable principal (ZONA) con cada una de las variables secundarias seleccionadas (COC_1, COC_3 y COC_5). Finalmente, se presenta una tabla de resultados bivariados en la cual se resume la relación encontrada entre las variables.
+
+
+## Gráfico 1
+El presente gráfico analiza la relación entre la variable macrozona y si las personas encuestas han consumido o no cocaína alguna vez en su vida (1 = Si, 2 = No).
+```{r}
+#| label: Gráfico ZONA y COC_1
+#| tbl-cap: "Gráfico consumo de cocaína por macrozona"
+#| 
+freq1 <- (table(base$COC_1, base$ZONA) %>%
+             prop.table(margin = 2)*100) %>% 
+  na.omit()
+freq1
+
+rownames(freq1) <- c("Si", "No")
+
+g1 <- barplot(freq1, beside = TRUE,
+          main = "Consumo de cocaína por macrozona",
+          xlab = "Macrozona",
+          ylab = "Porcentaje",
+          col = c("darkolivegreen2", "azure4"),
+          ylim = c(0, 100),
+          legend = rownames(freq1))
+```
+
+## Gráfico 2
+En el siguiente gráfico se analiza la relación entre macrozona y la edad de primer consumo de cocaína de las personas encuestas. Para este propósito se realiza un filtro para trabajar solo con la información de las personas que en la pregunta COC_1 respondieron que si han consumido dicha droga.
+```{r}
+#| label: Gráfico ZONA y COC_3
+#| tbl-cap: "Gráfico primer consumo por macrozona"
+
+g2 <- base %>% 
+  filter(COC_1 == 1) %>% 
+  drop_na(COC_3) %>% 
+  ggplot(aes(x = ZONA, y = COC_3)) +
+  geom_boxplot(fill = "darkslategray4", color = "gray") +
+  labs(
+    title = "Edad de primer consumo de cocaína por macrozona",
+    x = "Macrozona",
+    y = "Edad de primer consumo"
+  ) + 
+  theme_minimal()
+  
+
+g2
+```
+
+## Gráfico 3
+El siguiente gráfico refleja la relación que hay entre macrozona y la cantidad de días del mes (pensando en los últimos treinta días al momento de aplicar la encuesta) que las personas entrevistadas han consumido cocaína. Para este propósito se realiza un filtro para trabajar solo con la información de las personas que en la pregunta COC_1 respondieron que si han consumido dicha droga.
+```{r}
+#| label: Gráfico ZONA y COC_5
+#| tbl-cap: "Gráfico cantidad de días de consumo por macrozona"
+
+g3 <- base %>% 
+  filter(COC_1 == 1) %>% 
+  drop_na(COC_5) %>% 
+  ggplot(aes(x = ZONA, y = COC_5)) +
+  geom_boxplot(fill = "hotpink", color = "gray") +
+  geom_jitter(width = 0.2, alpha = 0.5) +
+  labs(
+    title = "Cantidad de días de consumo de cocaína en el mes por macrozona",
+    x = "Macrozona",
+    y = "Cantidad de días"
+  ) + 
+  theme_minimal()
+
+g3
+```
+
+# Paso 4: Tabla de resultados bivariados
+En esta sección se realiza una tabla a fin de resumir la relación encontrada entre las variables seleccionadas.
+
+```{r}
+#| label: Tabla de resultados bivariados
+#| tbl-cap: "Tabla de resultados bivariados"
+
+
+```
+
